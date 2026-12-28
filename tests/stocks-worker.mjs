@@ -15,7 +15,7 @@ try{
  for(const [enc,method,variant,status] of [
   ['gzip, br','GET','ok',200],['br','HEAD','ok',200],['gzip','GET','ok',204],
   ['br;q=0','GET','ok',204],['br','GET','short',204],['br','GET','error',204],
-  ['br','GET','range',204],['br','POST','ok',405],['br','GET','cf',204]]){
+  ['br','GET','range',204],['br','GET','chunked',200],['br','GET','corrupt',204],['br','GET','truncated',204],['br','POST','ok',405],['br','GET','cf',204]]){
   const headers={'Accept-Encoding':enc,Cookie:'test'};
   if(variant==='range')headers.Range='bytes=0-5';
   const req=new Request('https://example.org'+path,{headers,method});
@@ -23,6 +23,9 @@ try{
   const res=await worker.fetch(req,{ASSETS:{async fetch(url){
    assert.equal(url,'https://example.org/chdb.bin');
    if(variant==='error')throw Error('offline');
+   if(variant==='chunked')return new Response(data);
+   if(variant==='truncated')return new Response(data.subarray(1));
+   if(variant==='corrupt'){const copy=Buffer.from(data);copy[0]^=1;return new Response(copy)}
    return new Response(data,{headers:{'Content-Length':String(variant==='short'?1:data.length)}});
   }}});
   assert.equal(res.status,status);
@@ -33,5 +36,5 @@ try{
    else assert.equal(createHash('sha256').update(brotliDecompressSync(await res.arrayBuffer())).digest('hex'),'fd083009c21cf350490e41d7d4d7a602fc7331048407a440f4ffbce5ccec0f23');
   }
  }
- assert.equal(fallback,6);console.log('9 worker routing checks passed');
+ assert.equal(fallback,8);console.log('12 worker routing checks passed');
 }finally{globalThis.fetch=original}

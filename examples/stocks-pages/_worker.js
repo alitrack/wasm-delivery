@@ -12,10 +12,16 @@ export default {
     if (path === asset && br && !request.headers.has('Range')) {
       try {
         const data = await env.ASSETS.fetch(new URL('/chdb.bin', url).href);
-        if (data.status === 200 && !data.headers.has('Content-Encoding') && Number(data.headers.get('Content-Length')) === size) {
-          return new Response(request.method === 'HEAD' ? null : data.body, {
+        if (data.status === 200 && !data.headers.has('Content-Encoding') && (!data.headers.has('Content-Length') || Number(data.headers.get('Content-Length')) === size)) {
+          // Pages can stream assets without a length. Verify the pinned representation.
+          const bytes = await data.arrayBuffer();
+          if (bytes.byteLength !== size) throw Error('Unexpected asset size');
+          const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+          const hex = Array.from(digest, x => x.toString(16).padStart(2,'0')).join('');
+          if (hex !== 'e7e43905de5ec9b14b823b16b64d54acdc805c117e0789021aae52fa01ec93a7') throw Error('Unexpected asset digest');
+          return new Response(request.method === 'HEAD' ? null : bytes, {
             encodeBody:'manual', headers:{'Content-Type':'application/wasm','Content-Encoding':'br',
-              'Vary':'Accept-Encoding','Cache-Control':'public, max-age=600, no-transform','Content-Length':String(size)}
+              'X-Wasm-Source':'pinned-br','Vary':'Accept-Encoding','Cache-Control':'public, max-age=600, no-transform','Content-Length':String(size)}
           });
         }
       } catch { /* Use the original site if the preview asset is unavailable. */ }
