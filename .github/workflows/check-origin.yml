@@ -1,0 +1,21 @@
+name: Check stock origin
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Download the actual gzip representation and verify the decoded module
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 2 --max-time 100 \
+            -H 'Accept-Encoding: gzip' -D headers -o chdb.gz \
+            https://alitrack.github.io/stocks-chdb-demo/vendor/st/chdb.wasm
+          tr -d '\r' < headers | grep -iE '^content-encoding: gzip$'
+          tr -d '\r' < headers | grep -iE '^content-type: application/wasm$'
+          gzip -dc chdb.gz > chdb.wasm
+          echo 'fd083009c21cf350490e41d7d4d7a602fc7331048407a440f4ffbce5ccec0f23  chdb.wasm' | sha256sum -c -
+          wc -c chdb.gz chdb.wasm

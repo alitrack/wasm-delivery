@@ -1,6 +1,6 @@
 # wasm-delivery
 
-Prepare a browser WebAssembly module for HTTP negotiation or a size-limited static host. The Rust CLI works without Node. The optional browser loader has no runtime dependencies. [中文](README_cn.md)
+Prepare a browser WebAssembly module for HTTP negotiation or a size-limited static host. The Rust CLI works without Node. The optional browser loader has no runtime dependencies. [Chinese version](README_cn.md)
 
 ## Build and run
 
@@ -47,3 +47,15 @@ bash tests/replay.sh /path/to/web/vendor /path/to/empty-output
 ```
 
 This checks independent decompression, both SQL engines, cold and warm loads, and repair of a damaged part. It is a local functional test. It does not measure production latency.
+
+## Measured example
+
+In a [local stock query replay](examples/stocks-pilot.md), a 158 MB chDB module took 28.77 MB with gzip and 19.83 MB with Brotli. At 10 MB/s for WASM, the median click-to-table time fell from 4.07 s to 3.16 s across four cold pairs. Reloads downloaded zero WASM bytes in both cases. [Raw measurements](examples/stocks-pages.jsonl)
+
+## Changelog
+
+- 0.1.0 adds audit, pack, verify and the optional static loader.
+
+## License
+
+[MIT](LICENSE). Engines and datasets are supplied separately.

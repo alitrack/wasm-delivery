@@ -2,6 +2,9 @@
 name = "wasm-delivery"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
+description = "Prepare and verify WebAssembly assets for HTTP and size-limited static hosts"
+repository = "https://github.com/alitrack/wasm-delivery"
 
 [dependencies]
 base64 = "0.22"

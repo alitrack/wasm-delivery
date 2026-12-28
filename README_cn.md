@@ -21,3 +21,15 @@ wasm-delivery verify engine.wasm release-v1
 给 `pack` 和 `verify` 添加相同的 `--max-bytes 26214400` 可限制每个输出文件不超过 25 MiB。校验使用可信原件和相同版本的程序重新生成预期字节，拒绝多余、缺失、改动的文件。构建和分片加载都需容纳完整模块。不要对 `.part` 内层压缩再设置 HTTP gzip 编码。
 
 浏览器示例、缓存行为和可复跑的双引擎测试见[英文说明](README.md)。CLI 构建和使用无需 Node，浏览器测试使用 Playwright。
+
+## 实测案例
+
+[股票查询本地回放](examples/stocks-pilot.md)使用 158 MB 的 chDB 模块，Gzip 压缩后为 28.77 MB，Brotli 为 19.83 MB。仅对 WASM 限速 10 MB/s，四组冷启动从点击到表格出现的中位数由 4.07 秒降至 3.16 秒。刷新时两种方案的 WASM 下载量均为零。[原始记录](examples/stocks-pages.jsonl)
+
+## 版本记录
+
+- 0.1.0 提供 audit、pack、verify 和可选静态加载器。
+
+## 许可
+
+[MIT](LICENSE)。引擎和数据集另行提供。
