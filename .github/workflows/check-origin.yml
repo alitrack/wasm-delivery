@@ -7,7 +7,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
       - name: Download the actual gzip representation and verify the decoded module
         shell: bash
@@ -23,14 +22,14 @@ jobs:
           wc -c chdb.gz chdb.wasm
       - name: Prepare a verified Brotli release from the pinned module
         id: prepared
-        uses: ./
+        uses: alitrack/wasm-delivery@15d4f1e94c073cb0ed5cd7b00db80574f4241a7f
         with:
           input: chdb.wasm
           output: chdb-release
           mode: br-only
           max-bytes: '26214400'
       - name: Check actual browser-style delivery with doctor
-        uses: ./
+        uses: alitrack/wasm-delivery@15d4f1e94c073cb0ed5cd7b00db80574f4241a7f
         with:
           command: doctor
           url: https://alitrack.github.io/stocks-chdb-demo/vendor/st/chdb.wasm

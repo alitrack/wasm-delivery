@@ -2,6 +2,39 @@
 
 [English](README.md) · Rust 构建工具和可选的浏览器加载器。每次处理一个 WASM 模块，保留原文件，输出到已有父目录下的新目录。
 
+## 在 GitHub Actions 中使用
+
+将下面的步骤放入有 `contents: read` 权限的任务。把 `input` 改为项目中的 WASM 路径，`output` 指向尚未创建的目录。Action 在运行器临时目录中用锁定依赖编译 Rust CLI，打包后自动校验，并输出原文件的 `sha256`。
+
+```yaml
+- uses: actions/checkout@v6
+- uses: dtolnay/rust-toolchain@stable
+- id: wasm
+  uses: alitrack/wasm-delivery@15d4f1e94c073cb0ed5cd7b00db80574f4241a7f
+  with:
+    input: web/engine.wasm
+    output: wasm-release
+    mode: http
+```
+
+静态分片用 `mode: static`，只生成 Brotli 文件和清单用 `mode: br-only`。`max-bytes` 限制每个产物的大小。要单独校验已有目录，设置 `command: verify` 并沿用原路径、模式和上限。Action 不上传文件，也不修改站点。
+
+在同一任务里保留自己的部署步骤，然后加入以下验收步骤。将仓库变量 `WASM_URL` 设为最终模块地址，按项目调整示例中的 30 MB 上限。强制使用 Brotli 时加 `require-br: 'true'`。省略 `browser-only` 会比较两次 GET。静态分片要用浏览器加载器验收。
+
+```yaml
+- uses: alitrack/wasm-delivery@15d4f1e94c073cb0ed5cd7b00db80574f4241a7f
+  with:
+    command: doctor
+    url: ${{ vars.WASM_URL }}
+    sha256: ${{ steps.wasm.outputs.sha256 }}
+    max-bytes: '30000000'
+    browser-only: 'true'
+```
+
+使用可信输入，运行器需具备 Bash、稳定版 Rust，doctor 还需要 curl 7.83 或更高版本。可参考[股票站实测流程](.github/workflows/check-origin.yml)。
+
+## 本地构建
+
 ```sh
 cargo build --locked --release
 export PATH="$PWD/target/release:$PATH"
@@ -42,7 +75,7 @@ JSON 的 `wire_bytes` 统计编码后的正文，不含响应头和分块标记�
 
 ## 版本记录
 
-- 未发布版本增加 `doctor` 部署验收。
+- 未发布版本增加 `doctor` 部署验收和组合式 GitHub Action。
 - 0.1.0 提供 audit、pack、verify 和可选静态加载器。
 
 ## 许可

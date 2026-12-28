@@ -2,6 +2,37 @@
 
 Prepare a browser WebAssembly module for HTTP negotiation or a size-limited static host. The Rust CLI works without Node. The optional browser loader has no runtime dependencies. [Chinese version](README_cn.md)
 
+## Use in GitHub Actions
+
+Add these steps to a job with `contents: read` and set `input` to your module. Use a fresh output directory. The action builds the locked Rust CLI in the runner's temporary directory, packs the module, verifies the release and returns `sha256` for the original file.
+
+```yaml
+- uses: actions/checkout@v6
+- uses: dtolnay/rust-toolchain@stable
+- id: wasm
+  uses: alitrack/wasm-delivery@15d4f1e94c073cb0ed5cd7b00db80574f4241a7f
+  with:
+    input: web/engine.wasm
+    output: wasm-release
+    mode: http
+```
+
+Use `mode: static` for parts or `mode: br-only` for a Brotli sidecar. Set `max-bytes` to limit each emitted file. To check an existing directory, use `command: verify` with the same paths, mode and limit. The action does not upload or deploy files.
+
+After your own deployment step in the same job, set the repository variable `WASM_URL` to the final module URL. Adjust this example's 30 MB transfer budget. Use `require-br: 'true'` for a Brotli-only policy. Omit `browser-only` to compare two GETs. Static parts need the browser loader test instead of a single module URL.
+
+```yaml
+- uses: alitrack/wasm-delivery@15d4f1e94c073cb0ed5cd7b00db80574f4241a7f
+  with:
+    command: doctor
+    url: ${{ vars.WASM_URL }}
+    sha256: ${{ steps.wasm.outputs.sha256 }}
+    max-bytes: '30000000'
+    browser-only: 'true'
+```
+
+Use trusted inputs and runners with Bash, stable Rust and curl 7.83+ for doctor. See the [live stock check](.github/workflows/check-origin.yml).
+
 ## Build and run
 
 ```sh
@@ -68,7 +99,7 @@ In a [local stock query replay](examples/stocks-pilot.md), a 158 MB chDB module 
 
 ## Changelog
 
-- Unreleased adds the `doctor` deployment check.
+- Unreleased adds the `doctor` deployment check and the composite GitHub Action.
 - 0.1.0 adds audit, pack, verify and the optional static loader.
 
 ## License
