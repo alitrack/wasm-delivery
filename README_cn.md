@@ -86,3 +86,9 @@ JSON 的 `wire_bytes` 统计编码后的正文，不含响应头和分块标记�
 ## 许可
 
 [MIT](LICENSE)。引擎和数据集另行提供。
+
+## 同源缓存复用实验
+
+[共享目录](examples/shared.mjs) · [Chrome 回放](.github/workflows/shared.yml) · [范围与回退](docs/findings-log.md#shared-pages)
+
+手动回放使用独立浏览器配置，对比各项目原地址与按摘要共用的地址。测试保留现有站点配置。

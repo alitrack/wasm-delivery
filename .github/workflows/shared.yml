@@ -1,0 +1,24 @@
+name: Check shared Pages assets
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: node tests/shared.mjs
+      - run: npm install --no-save --ignore-scripts playwright@1.66.1
+      - run: |
+          set -eo pipefail
+          google-chrome --version
+          CHROME=/usr/bin/google-chrome node tests/shared-browser.mjs --live | tee shared.jsonl
+          test "$(wc -l < shared.jsonl)" -eq 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shared
+          path: shared.jsonl
+          if-no-files-found: error

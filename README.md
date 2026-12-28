@@ -110,3 +110,9 @@ In a [local stock query replay](examples/stocks-pilot.md), a 158 MB chDB module 
 ## License
 
 [MIT](LICENSE). Engines and datasets are supplied separately.
+
+## Same-origin reuse experiment
+
+[Shared catalog](examples/shared.mjs) · [Chrome replay](.github/workflows/shared.yml) · [Scope and recovery](docs/findings-log.md#shared-pages)
+
+The manual replay compares separate Pages URLs with one integrity-pinned URL per repeated binary. It uses isolated profiles and leaves production pages unchanged.
