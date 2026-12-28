@@ -46,7 +46,7 @@ jobs:
           node examples/chdb-origin.mjs packed/chdb.wasm.br stock/web/vendor/LICENSE 18861 > origin.log &
           server=$!
           tunnel=''
-          trap 'kill "$server" ${tunnel:+"$tunnel"} 2>/dev/null || true' EXIT
+          trap 'cat origin.log; kill "$server" ${tunnel:+"$tunnel"} 2>/dev/null || true' EXIT
           curl -fsS --retry 6 --retry-connrefused http://127.0.0.1:18861/LICENSE | cmp - stock/web/vendor/LICENSE
           kill -0 "$server"
           ./cloudflared tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:18861 > tunnel.log 2>&1 &
@@ -59,7 +59,7 @@ jobs:
           done
           [[ $host =~ ^https://[a-z0-9-]+\.trycloudflare\.com$ ]]
           curl -fsS "$host/LICENSE" | cmp - stock/web/vendor/LICENSE
-          url="$host/sha256/fd083009c21cf350490e41d7d4d7a602fc7331048407a440f4ffbce5ccec0f23/chdb.wasm"
+          url="$host/br/sha256/fd083009c21cf350490e41d7d4d7a602fc7331048407a440f4ffbce5ccec0f23/chdb.wasm"
           baseline=https://alitrack.github.io/stocks-chdb-demo/vendor/st/chdb.wasm
           for offer in 'gzip, deflate, br, zstd' br; do
             curl -fsS --max-time 100 -H "Accept-Encoding: $offer" -D headers "$url" -o body.br
