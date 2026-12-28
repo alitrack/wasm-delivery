@@ -19,16 +19,16 @@ const server=createServer((req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');
   if(!['GET','HEAD'].includes(req.method)) return res.writeHead(405,{Allow:'GET, HEAD'}).end();
   if(req.url==='/LICENSE') return res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8'}).end(notice);
-  const fixed=req.url==='/br'+path;
-  if(!fixed && req.url!==path) return res.writeHead(404).end();
+  const binary=req.url===path+'.br.bin';
+  if(!binary && req.url!==path) return res.writeHead(404).end();
   res.setHeader('Vary','Accept-Encoding');
   const offers=(req.headers['accept-encoding']||'').toLowerCase().split(',').map(x=>x.trim());
   const offer=offers.find(x=>/^br(?:\s*;|$)/.test(x))??offers.find(x=>/^\*(?:\s*;|$)/.test(x));
-  console.log(JSON.stringify({fixed,offers:offers.map(x=>['gzip','br','identity','deflate','zstd',''].includes(x)?x:'other')}));
-  if((!fixed || offer) && (!offer || !/^(br|\*)(?:\s*;\s*q\s*=\s*(?:1(?:\.0{0,3})?|0\.\d{1,3}))?$/.test(offer) || Number(offer.split('=')[1]??1)===0))
+  console.log(JSON.stringify({binary,offers:offers.map(x=>['gzip','br','identity','deflate','zstd',''].includes(x)?x:'other')}));
+  if(!binary && (!offer || !/^(br|\*)(?:\s*;\s*q\s*=\s*(?:1(?:\.0{0,3})?|0\.\d{1,3}))?$/.test(offer) || Number(offer.split('=')[1]??1)===0))
     return res.writeHead(406,{'Cache-Control':'no-store'}).end();
   console.log(JSON.stringify({method:req.method,encoding:'br',bytes:br.length}));
-  res.writeHead(200,{'Content-Type':'application/wasm','Content-Encoding':'br','Content-Length':br.length,
+  res.writeHead(200,{...(binary?{'Content-Type':'application/octet-stream'}:{'Content-Type':'application/wasm','Content-Encoding':'br'}),'Content-Length':br.length,
     'Cache-Control':'public, max-age=31536000, immutable, no-transform','X-Wasm-Source':'pinned-br',
     'Link':'</LICENSE>; rel="license"','ETag':`"${hashBr}"`}).end(br);
 });

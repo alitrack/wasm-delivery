@@ -19,9 +19,10 @@ const server=createServer((req,res)=>{
  if(path==='/favicon.ico')return res.writeHead(204).end();
  const m=path.match(/^\/(stock|lab)\/(.*)$/);
  if(!m)return res.writeHead(404).end();
- const file=(m[1]==='stock'?stock:lab)+'/'+(m[2]||'index.html');
+ const decoder=m[2].match(/^vendor\/(brotli_wasm(?:_bg\.wasm|\.js))$/);
+ const file=decoder?process.env.DECODER+'/'+decoder[1]:(m[1]==='stock'?stock:lab)+'/'+(m[2]||'index.html');
  if(!statSync(file,{throwIfNoEntry:false})?.isFile())return res.writeHead(404).end();
- res.setHeader('Cache-Control','no-store');
+ res.setHeader('Cache-Control',decoder?'public,max-age=600':'no-store');
  res.setHeader('Content-Type',({html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',json:'application/json',wasm:'application/wasm'})[file.split('.').pop()]||'application/octet-stream');
  if(m[2]==='vendor/worker.js'){
    // Instrument the identical pinned chDB worker in both local checkouts. Keep browser caching enabled.
@@ -29,8 +30,19 @@ const server=createServer((req,res)=>{
     const options={integrity:${JSON.stringify(integrity)},signal:AbortSignal.timeout(120000)};
     const target=${JSON.stringify(mode==='fallback'?br+'/missing':urls[mode])};
     let resp;
-    try {resp=await fetch(target,options);if(!resp.ok)throw Error('HTTP '+resp.status)}
-    catch(e){if(target===${JSON.stringify(gzip)})throw e;resp=await fetch(${JSON.stringify(gzip)},{integrity:options.integrity,signal:AbortSignal.timeout(120000)})}
+    if(target!==${JSON.stringify(gzip)}){
+      try {
+        const [packed,codec]=await Promise.all([fetch(target,{integrity:'sha256-5+Q5Bd5eybFLgjsWtk1UrNyAXBF+B4kCGq5S+gHsk6c=',signal:options.signal}),import('./brotli_wasm.js').then(async m=>{await m.default();return m})]);
+        if(!packed.ok)throw Error('Missing packed asset');
+        const bytes=new Uint8Array(await packed.arrayBuffer());
+        const start=performance.now();const decoded=codec.decompress(bytes);const decodeMs=performance.now()-start;
+        if(decoded.length!==158095894 || 'sha256-'+btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',decoded))))!==options.integrity)throw Error('Decoded hash mismatch');
+        const entry=performance.getEntriesByName(packed.url).at(-1);
+        console.log('PILOT '+JSON.stringify({url:packed.url,decoded:decoded.length,encoded:entry?.encodedBodySize,transfer:entry?.transferSize,decodeMs,codecBytes:performance.getEntriesByType('resource').filter(e=>e.name.includes('/brotli_wasm')).reduce((n,e)=>n+e.transferSize,0)}));
+        return decoded;
+      }catch(e){console.warn('Packed asset failed',String(e))}
+    }
+    resp=await fetch(${JSON.stringify(gzip)},{integrity:options.integrity,signal:AbortSignal.timeout(120000)});
    `).replace('return out;\n}\nasync function init',`const entry=performance.getEntriesByName(resp.url).at(-1);
     console.log('PILOT '+JSON.stringify({url:resp.url,decoded:loaded,encoded:entry?.encodedBodySize,transfer:entry?.transferSize}));
     return out;\n}\nasync function init`);
@@ -54,7 +66,7 @@ try{
      const address=phase==='partition'?home.replace('127.0.0.1','localhost'):home;
      const reports=[],headers=[];
      const log=m=>{if(m.text().startsWith('PILOT '))reports.push(JSON.parse(m.text().slice(6)))};
-     const response=r=>{if(Object.values(urls).includes(r.url()))headers.push(r.headers()['content-encoding'])};
+     const response=r=>{if(Object.values(urls).includes(r.url()))headers.push(r.headers()['content-encoding']||'identity')};
      p.on('console',log);p.on('response',response);
      let ms,result;
      if(second){
@@ -80,13 +92,13 @@ try{
      assert.deepEqual(errors,[]);assert.equal(reports.length,1);
      const report=reports[0];assert.equal(report.decoded,158095894);
      const expected=mode==='fallback'?'gzip':mode;
-     assert.equal(report.url,urls[expected]);assert.deepEqual(headers,[expected]);
+     assert.equal(report.url,urls[expected]);assert.deepEqual(headers,[expected==='br'?'identity':'gzip']);
      if(mode==='br'){
        assert.equal(report.encoded,19830032);
        if(phase==='cold')assert(report.transfer>0);
      }
      const row={index,phase,mode,ms,result,browser:ctx.browser()?.version(),encoding:headers[0],decoded:report.decoded,
-       ...(mode==='br'?{encoded:report.encoded,transfer:report.transfer}:{})};
+       ...(mode==='br'?{encoded:report.encoded,transfer:report.transfer,decodeMs:report.decodeMs,codecBytes:report.codecBytes}:{})};
      console.log(JSON.stringify(row));appendFileSync(out,JSON.stringify(row)+'\n');
     }
    }finally{await ctx.close()}
