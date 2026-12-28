@@ -48,12 +48,27 @@ bash tests/replay.sh /path/to/web/vendor /path/to/empty-output
 
 This checks independent decompression, both SQL engines, cold and warm loads, and repair of a damaged part. It is a local functional test. It does not measure production latency.
 
+## Check a deployed module
+
+Use the trusted `source_sha256` from your build manifest. This example checks the stock demo against a 30 MB encoded body budget.
+
+```sh
+wasm-delivery doctor https://alitrack.github.io/stocks-chdb-demo/vendor/st/chdb.wasm \
+  --sha256 fd083009c21cf350490e41d7d4d7a602fc7331048407a440f4ffbce5ccec0f23 \
+  --browser-only --max-bytes 30000000
+```
+
+`doctor` uses curl 7.83+ for full GETs. By default it sends `gzip, deflate, br, zstd` and then `br`. `--browser-only` skips the second transfer. This models an Accept-Encoding header only. For browser timing, use the replay below.
+
+The JSON `wire_bytes` counts the encoded body without headers or chunk framing. The CLI checks HTTP 200, the WASM MIME type and the decoded digest. It fails if the first representation is larger than an available Brotli representation of identical content. This is a size policy. It cannot determine which proxy changed a response. Identity is allowed unless `--require-br` is set. The size budget applies to each body after download. Each probe has a 120 s timeout and a 1 GiB encoded and decoded limit. Use curl 8.4+ for an in-transfer limit on unknown lengths. Only identity, gzip and Brotli can be decoded. Unsupported encodings, redirects and failed checks return a nonzero exit code.
+
 ## Measured example
 
 In a [local stock query replay](examples/stocks-pilot.md), a 158 MB chDB module took 28.77 MB with gzip and 19.83 MB with Brotli. At 10 MB/s for WASM, the median click-to-table time fell from 4.07 s to 3.16 s across four cold pairs. Reloads downloaded zero WASM bytes in both cases. [Raw measurements](examples/stocks-pages.jsonl)
 
 ## Changelog
 
+- Unreleased adds the `doctor` deployment check.
 - 0.1.0 adds audit, pack, verify and the optional static loader.
 
 ## License

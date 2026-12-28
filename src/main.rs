@@ -1,3 +1,4 @@
+mod doctor;
 use clap::Parser;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -12,6 +13,8 @@ type Files = BTreeMap<String, Vec<u8>>;
 #[derive(Parser)]
 #[command(version, about = "Prepare and check browser WASM assets")]
 enum Cli {
+    /// GET actual representations and check decoded SHA-256 and delivery policy
+    Doctor(doctor::Options),
     /// Compare negotiated and identity response headers using curl
     Audit { url: String },
     /// Create a new release directory
@@ -180,6 +183,7 @@ fn verify(o: &Options) -> Result<()> {
 }
 fn main() -> Result<()> {
     match Cli::parse() {
+        Cli::Doctor(o) => doctor::run(o),
         Cli::Audit { url } => audit(&url),
         Cli::Pack(o) => publish(&o.out, build(&o)?),
         Cli::Verify(o) => verify(&o),
