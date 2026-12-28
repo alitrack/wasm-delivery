@@ -1,0 +1,45 @@
+name: WASM delivery
+description: Pack, verify or check deployed WebAssembly modules with the Rust CLI
+inputs:
+  command:
+    description: pack (includes verify), verify or doctor
+    default: pack
+  input:
+    description: Source .wasm path for pack and verify
+  output:
+    description: New directory for pack or existing directory for verify
+  mode:
+    description: http, br-only or static for pack and verify
+    default: http
+  max-bytes:
+    description: Maximum bytes per emitted file or encoded HTTP body
+  url:
+    description: Final HTTP(S) URL for doctor
+  sha256:
+    description: Trusted SHA-256 of the decoded module for doctor
+  require-br:
+    description: Require Brotli on every doctor response
+    default: 'false'
+  browser-only:
+    description: Only send the browser-style Accept-Encoding offer
+    default: 'false'
+outputs:
+  sha256:
+    description: SHA-256 of the verified original module
+    value: ${{ steps.delivery.outputs.sha256 }}
+runs:
+  using: composite
+  steps:
+    - id: delivery
+      shell: bash
+      env:
+        WD_COMMAND: ${{ inputs.command }}
+        WD_INPUT: ${{ inputs.input }}
+        WD_OUTPUT: ${{ inputs.output }}
+        WD_MODE: ${{ inputs.mode }}
+        WD_MAX: ${{ inputs.max-bytes }}
+        WD_SHA: ${{ inputs.sha256 }}
+        WD_URL: ${{ inputs.url }}
+        WD_REQUIRE_BR: ${{ inputs.require-br }}
+        WD_BROWSER_ONLY: ${{ inputs.browser-only }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/action.sh"

@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -19,3 +19,36 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: node --check src/loader.mjs
+      - name: Create a minimal core module
+        shell: bash
+        run: printf '\000asm\001\000\000\000' > engine.wasm
+      - name: Exercise composite action
+        id: packed
+        uses: ./
+        with:
+          input: engine.wasm
+          output: wasm-out
+          mode: static
+          max-bytes: '4096'
+      - name: Check delivered files and digest
+        shell: bash
+        env:
+          DIGEST: ${{ steps.packed.outputs.sha256 }}
+        run: |
+          test -s wasm-out/loader.mjs
+          test "$DIGEST" = 93a44bbb96c751218e4c00d479e4c14358122a389acca16205b1e4d0dc5f9476
+      - name: Reject stale files
+        shell: bash
+        run: touch wasm-out/stale
+      - id: invalid
+        uses: ./
+        continue-on-error: true
+        with:
+          command: verify
+          input: engine.wasm
+          output: wasm-out
+          mode: static
+          max-bytes: '4096'
+      - name: Assert verification failed
+        shell: bash
+        run: test '${{ steps.invalid.outcome }}' = failure

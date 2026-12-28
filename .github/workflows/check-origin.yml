@@ -21,7 +21,19 @@ jobs:
           gzip -dc chdb.gz > chdb.wasm
           echo 'fd083009c21cf350490e41d7d4d7a602fc7331048407a440f4ffbce5ccec0f23  chdb.wasm' | sha256sum -c -
           wc -c chdb.gz chdb.wasm
+      - name: Prepare a verified Brotli release from the pinned module
+        id: prepared
+        uses: ./
+        with:
+          input: chdb.wasm
+          output: chdb-release
+          mode: br-only
+          max-bytes: '26214400'
       - name: Check actual browser-style delivery with doctor
-        run: |
-          cargo run --release --locked -- doctor https://alitrack.github.io/stocks-chdb-demo/vendor/st/chdb.wasm \
-            --sha256 fd083009c21cf350490e41d7d4d7a602fc7331048407a440f4ffbce5ccec0f23 --browser-only --max-bytes 30000000
+        uses: ./
+        with:
+          command: doctor
+          url: https://alitrack.github.io/stocks-chdb-demo/vendor/st/chdb.wasm
+          sha256: ${{ steps.prepared.outputs.sha256 }}
+          browser-only: 'true'
+          max-bytes: '30000000'
