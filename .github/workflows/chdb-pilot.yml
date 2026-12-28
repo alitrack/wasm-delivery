@@ -1,0 +1,83 @@
+name: Temporary chDB public replay
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.repository == 'alitrack/wasm-delivery'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: alitrack/stocks-chdb-demo
+          ref: d6ece78ac947e66315d14f0b6b37d3a5b45092fb
+          path: stock
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: alitrack/duckdb-chdb-lab
+          ref: c33f83e6532d36349f24e3ab017004622a0cf412
+          path: lab
+          persist-credentials: false
+      - name: Prepare application copies and browser
+        run: |
+          python3 -m pip install duckdb==2.0.1
+          python3 stock/scripts/assets.py
+          python3 stock/scripts/points.py
+          (cd lab && bash build.sh)
+          npm install --no-save --ignore-scripts playwright@1.66.1
+          google-chrome --version
+          curl -fsSL --retry 2 https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-linux-amd64 -o cloudflared
+          echo '758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2  cloudflared' | sha256sum -c -
+          chmod +x cloudflared
+      - uses: alitrack/wasm-delivery@40d74c79250764c3cf788468db212afbf2e5e1cf
+        with:
+          input: stock/web/vendor/st/chdb.wasm
+          output: packed
+          mode: br-only
+          max-bytes: '19830032'
+      - name: Verify temporary HTTPS delivery and run paired queries
+        run: |
+          set -euo pipefail
+          node examples/chdb-origin.mjs packed/chdb.wasm.br stock/web/vendor/LICENSE 18861 > origin.log &
+          server=$!
+          tunnel=''
+          trap 'kill "$server" ${tunnel:+"$tunnel"} 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-connrefused http://127.0.0.1:18861/LICENSE | cmp - stock/web/vendor/LICENSE
+          kill -0 "$server"
+          ./cloudflared tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:18861 > tunnel.log 2>&1 &
+          tunnel=$!
+          for attempt in {1..35}; do
+            if ! kill -0 "$tunnel"; then grep -Ei 'failed|error|429' tunnel.log; exit 1; fi
+            host=$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' tunnel.log | head -1 || true)
+            if [[ -n "$host" ]] && curl -fsS --max-time 5 "$host/LICENSE" | cmp - stock/web/vendor/LICENSE; then break; fi
+            sleep 2
+          done
+          [[ $host =~ ^https://[a-z0-9-]+\.trycloudflare\.com$ ]]
+          curl -fsS "$host/LICENSE" | cmp - stock/web/vendor/LICENSE
+          url="$host/sha256/fd083009c21cf350490e41d7d4d7a602fc7331048407a440f4ffbce5ccec0f23/chdb.wasm"
+          baseline=https://alitrack.github.io/stocks-chdb-demo/vendor/st/chdb.wasm
+          for offer in 'gzip, deflate, br, zstd' br; do
+            curl -fsS --max-time 100 -H "Accept-Encoding: $offer" -D headers "$url" -o body.br
+            tr -d '\r' < headers | grep -iE '^(content-encoding: br|content-type: application/wasm|x-wasm-source: pinned-br|vary:|cache-control:)'
+            grep -qi '^content-encoding: br' headers
+            grep -qi '^content-type: application/wasm' headers
+            grep -qi '^x-wasm-source: pinned-br' headers
+            cmp body.br packed/chdb.wasm.br
+            wc -c body.br
+          done
+          curl -fsS -H 'Accept-Encoding: gzip, deflate, br, zstd' --max-time 100 "$baseline" -o body.gz
+          gzip -dc body.gz | cmp - stock/web/vendor/st/chdb.wasm
+          wc -c body.gz
+          export CHROME=$(command -v google-chrome)
+          node tests/chdb-public.mjs stock/web lab/web "$baseline" "$url" pilot.jsonl
+          test "$(wc -l < pilot.jsonl)" -eq 19
+      - uses: actions/upload-artifact@v7
+        if: always() && hashFiles('pilot.jsonl') != ''
+        with:
+          name: chdb-public-replay
+          path: pilot.jsonl
