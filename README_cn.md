@@ -75,7 +75,7 @@ JSON 的 `wire_bytes` 统计编码后的正文，不含响应头和分块标记�
 
 ## 版本记录
 
-- 未发布版本增加 `doctor` 部署验收和组合式 GitHub Action。
+- 0.2.0 增加 `doctor` 部署验收和组合式 GitHub Action。
 - 0.1.0 提供 audit、pack、verify 和可选静态加载器。
 
 ## 许可

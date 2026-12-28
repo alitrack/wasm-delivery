@@ -99,7 +99,7 @@ In a [local stock query replay](examples/stocks-pilot.md), a 158 MB chDB module 
 
 ## Changelog
 
-- Unreleased adds the `doctor` deployment check and the composite GitHub Action.
+- 0.2.0 adds the `doctor` deployment check and the composite GitHub Action.
 - 0.1.0 adds audit, pack, verify and the optional static loader.
 
 ## License
