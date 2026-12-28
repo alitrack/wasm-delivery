@@ -48,9 +48,9 @@ jobs:
             cap: '201087'
           - site: duckdb-ml-lab
             path: vendor/ml.duckdb_extension.wasm
-            sha: '55c79e9b58ecb178382b8e694026d1092f9a003c83460dbc006d1f7903b28a1a'
-            # Gzip baseline: 4164925 bytes
-            cap: '4248224'
+            sha: 'f4f3538b2346b9ecb53ca45fff9e47aaed2421b06a459dc8d0a7731700c39254'
+            # Gzip baseline: 4164779 bytes
+            cap: '4248075'
           - site: stocks-chdb-demo
             path: vendor/st/chdb.wasm
             sha: 'fd083009c21cf350490e41d7d4d7a602fc7331048407a440f4ffbce5ccec0f23'
