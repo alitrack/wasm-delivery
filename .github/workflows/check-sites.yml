@@ -1,0 +1,87 @@
+name: Check live WASM delivery
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 1 * * 2'
+permissions:
+  contents: read
+jobs:
+  doctor:
+    if: github.repository == 'alitrack/wasm-delivery'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    name: ${{ matrix.site }} / ${{ matrix.path }}
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - site: duckdb-chdb-lab
+            path: extensions/v1.4.3/wasm_eh/json.duckdb_extension.wasm
+            sha: 'b997276c8e15cc3ebdeda340d73d15dc1c4f4755ad281280451cb0a2f79302e9'
+            # Gzip baseline: 195809 bytes
+            cap: '199726'
+          - site: duckdb-chdb-lab
+            path: extensions/v1.4.3/wasm_eh/parquet.duckdb_extension.wasm
+            sha: '22765c8f7dc741cda2b571a66ac7bb355295d7d69a6c37e5315b265672984f55'
+            # Gzip baseline: 714849 bytes
+            cap: '729146'
+          - site: duckdb-chdb-lab
+            path: vendor/duckdb-eh.wasm
+            sha: '4c221bfa59c11f24dbd750e70c90b9252eca6eec5633936e6a2ec766e55fd879'
+            # Gzip baseline: 7842000 bytes
+            cap: '7998840'
+          - site: duckdb-chdb-lab
+            path: vendor/st/chdb.wasm
+            sha: 'fd083009c21cf350490e41d7d4d7a602fc7331048407a440f4ffbce5ccec0f23'
+            # Gzip baseline: 29519607 bytes
+            cap: '30000000'
+          - site: duckdb-ml-lab
+            path: vendor/duckdb-eh.wasm
+            sha: '3abdec74989dcc54d2f2ea5621f611f3c45db1e7dff2f408476014d82beb2029'
+            # Gzip baseline: 8263370 bytes
+            cap: '8428638'
+          - site: duckdb-ml-lab
+            path: vendor/json.duckdb_extension.wasm
+            sha: '993b19f7929cc305b2529c548f2842e8e7a5b112d1c88f31c84798b51901ca16'
+            # Gzip baseline: 197144 bytes
+            cap: '201087'
+          - site: duckdb-ml-lab
+            path: vendor/ml.duckdb_extension.wasm
+            sha: '55c79e9b58ecb178382b8e694026d1092f9a003c83460dbc006d1f7903b28a1a'
+            # Gzip baseline: 4164925 bytes
+            cap: '4248224'
+          - site: stocks-chdb-demo
+            path: vendor/st/chdb.wasm
+            sha: 'fd083009c21cf350490e41d7d4d7a602fc7331048407a440f4ffbce5ccec0f23'
+            # Gzip baseline: 29519607 bytes
+            cap: '30000000'
+          - site: stocks-parquet-demo
+            path: extensions/v1.4.3/wasm_eh/parquet.duckdb_extension.wasm
+            sha: '22765c8f7dc741cda2b571a66ac7bb355295d7d69a6c37e5315b265672984f55'
+            # Gzip baseline: 714849 bytes
+            cap: '729146'
+          - site: stocks-parquet-demo
+            path: vendor/duckdb-eh.wasm
+            sha: '4c221bfa59c11f24dbd750e70c90b9252eca6eec5633936e6a2ec766e55fd879'
+            # Gzip baseline: 7842000 bytes
+            cap: '7998840'
+          - site: stocks-vortex-demo
+            path: explorer/assets/vortex_web_wasm_bg-DIbZ_AzV.wasm
+            sha: 'dce2d73cffcad3886bf188f5599ef32591dabda775793f2245b43b5714cded9e'
+            # Gzip baseline: 5605764 bytes
+            cap: '5717880'
+          - site: stocks-vortex-demo
+            path: vendor/duckdb-eh.wasm
+            sha: '4c221bfa59c11f24dbd750e70c90b9252eca6eec5633936e6a2ec766e55fd879'
+            # Gzip baseline: 7842000 bytes
+            cap: '7998840'
+    steps:
+      - name: Check decoded SHA-256, WASM MIME and transfer budget
+        uses: alitrack/wasm-delivery@40d74c79250764c3cf788468db212afbf2e5e1cf # v0.2.0
+        with:
+          command: doctor
+          browser-only: 'true'
+          url: https://alitrack.github.io/${{ matrix.site }}/${{ matrix.path }}
+          sha256: ${{ matrix.sha }}
+          max-bytes: ${{ matrix.cap }}

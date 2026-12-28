@@ -94,6 +94,10 @@ wasm-delivery doctor https://alitrack.github.io/stocks-chdb-demo/vendor/st/chdb.
 
 The JSON `wire_bytes` counts the encoded body without headers or chunk framing. The CLI checks HTTP 200, the WASM MIME type and the decoded digest. It fails if the first representation is larger than an available Brotli representation of identical content. This is a size policy. It cannot determine which proxy changed a response. Identity is allowed unless `--require-br` is set. The size budget applies to each body after download. Each probe has a 120 s timeout and a 1 GiB encoded and decoded limit. Use curl 8.4+ for an in-transfer limit on unknown lengths. Only identity, gzip and Brotli can be decoded. Unsupported encodings, redirects and failed checks return a nonzero exit code.
 
+## Live regression checks
+
+[Check live WASM delivery](.github/workflows/check-sites.yml) runs on Tuesdays at 01:23 UTC and on manual dispatch in this repository. It checks 12 fixed URLs across five Pages sites using the browser-style offer. Each job checks the complete response and compares the decoded SHA-256 with a trusted local asset. The budget allows 2% above the recorded gzip body size, rounded up to bytes, with a 30,000,000-byte ceiling. See [the baseline policy](docs/findings-log.md#live-sites) before changing a pin. These checks have read-only access and never deploy.
+
 ## Measured example
 
 In a [local stock query replay](examples/stocks-pilot.md), a 158 MB chDB module took 28.77 MB with gzip and 19.83 MB with Brotli. At 10 MB/s for WASM, the median click-to-table time fell from 4.07 s to 3.16 s across four cold pairs. Reloads downloaded zero WASM bytes in both cases. [Raw measurements](examples/stocks-pages.jsonl)

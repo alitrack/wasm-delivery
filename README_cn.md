@@ -70,6 +70,10 @@ wasm-delivery doctor https://alitrack.github.io/stocks-chdb-demo/vendor/st/chdb.
 
 JSON 的 `wire_bytes` 统计编码后的正文，不含响应头和分块标记。工具检查 HTTP 200、WASM 类型和解压后的摘要。若两次内容相同，且第一份比第二份 Brotli 正文大，工具会报错。这个结果只能证明传输量增加，无法定位发生转换的节点。加 `--require-br` 可强制每次都使用 Brotli。`--max-bytes` 在下载后检查每份正文。单次超时 120 秒，编码前后均限制为 1 GiB。未知长度时请用 curl 8.4+ 在下载过程中执行限制。支持 identity、gzip 和 br，其他编码、重定向或校验失败均返回非零退出码。
 
+## 线上回归检查
+
+[五站检查](.github/workflows/check-sites.yml)在本仓库每周二北京时间 09:23 计划运行，也可手动触发。每个任务按浏览器常用的编码请求头完整下载一个资源，核对解码后的 SHA-256 和本地可信文件。五个 Pages 站点共 12 个固定地址，传输上限取已记录的 Gzip 响应体字节数上浮 2% 后向上取整，最高 30,000,000 字节。更新前请参阅[基线说明](docs/findings-log.md#live-sites)。检查只有读取权限，不会部署站点。
+
 ## 实测案例
 
 [股票查询本地回放](examples/stocks-pilot.md)使用 158 MB 的 chDB 模块，Gzip 压缩后为 28.77 MB，Brotli 为 19.83 MB。仅对 WASM 限速 10 MB/s，四组冷启动从点击到表格出现的中位数由 4.07 秒降至 3.16 秒。刷新时两种方案的 WASM 下载量均为零。[原始记录](examples/stocks-pages.jsonl)
