@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export GITHUB_ACTION_PATH=$PWD
+export GITHUB_ACTION_PATH=$PWD WD_SOURCE_BUILD=true
 export RUNNER_TEMP=${1:?pass a fresh directory}
 cd "$RUNNER_TEMP"
 mkdir -p scenarios

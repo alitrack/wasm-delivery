@@ -1,0 +1,110 @@
+name: Publish checked distribution
+on:
+  workflow_dispatch:
+    inputs:
+      run-id:
+        required: true
+        type: string
+        description: Successful Build distribution run on main
+      publish:
+        type: boolean
+        default: false
+        description: Publish the checked files on an existing version tag
+permissions:
+  contents: read
+jobs:
+  release:
+    if: github.repository == 'alitrack/wasm-delivery'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_ID: ${{ inputs.run-id }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Match candidates to the exact CLI sources
+        run: |
+          set -euo pipefail
+          [[ $BUILD_ID =~ ^[0-9]+$ ]]
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_ID" --jq 'select(.head_branch=="main" and .event=="workflow_dispatch" and .conclusion=="success" and .path==".github/workflows/build-dist.yml") | .head_sha')
+          [[ $sha =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$sha" HEAD
+          git diff --exit-code "$sha" HEAD -- Cargo.toml Cargo.lock src .cargo build.rs .github/workflows/build-dist.yml
+          echo "Built from $sha"
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          run-id: ${{ inputs.run-id }}
+          github-token: ${{ github.token }}
+          merge-multiple: true
+      - name: Verify every asset and run the Linux binary
+        run: |
+          set -euo pipefail
+          cd dist
+          test "$(find . -type f | wc -l)" -eq 4
+          sha256sum -c ../release/SHA256SUMS
+          cp ../release/sbom.cdx.json .
+          sha256sum wasm-delivery-* sbom.cdx.json > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          chmod +x wasm-delivery-linux-x64
+          test "$(./wasm-delivery-linux-x64 --version)" = 'wasm-delivery 0.2.0'
+          if [[ '${{ inputs.publish }}' == true ]]; then
+            test "$GITHUB_REF" = refs/tags/v0.2.0
+            test "$(git rev-parse 'v0.2.0^{commit}')" = "$GITHUB_SHA"
+          fi
+      - uses: actions/attest-build-provenance@v4
+        if: inputs.publish
+        with:
+          subject-path: dist/*
+      - name: Stage all assets, then publish
+        if: inputs.publish
+        run: |
+          gh release create v0.2.0 --verify-tag --draft --title 'wasm-delivery v0.2.0' --notes-file release/notes.md dist/*
+          test "$(gh release view v0.2.0 --json assets --jq '.assets | length')" -eq 6
+          gh release edit v0.2.0 --draft=false --latest
+  candidate:
+    if: ${{ !inputs.publish }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          run-id: ${{ inputs.run-id }}
+          github-token: ${{ github.token }}
+          merge-multiple: true
+      - name: Check the native candidate using the production hash and platform logic
+        shell: bash
+        run: |
+          set -euo pipefail
+          function curl() {
+            local dest=''
+            while [[ $# -gt 1 ]]; do
+              if [[ $1 == -o ]]; then dest=$2; fi
+              shift
+            done
+            cp "dist/${1##*/}" "$dest"
+          }
+          export -f curl
+          cli=$(bash scripts/download.sh release/SHA256SUMS)
+          test "$("$cli" --version)" = 'wasm-delivery 0.2.0'
+          printf '\000asm\001\000\000\000' > module.wasm
+          "$cli" pack module.wasm package
+          "$cli" verify module.wasm package

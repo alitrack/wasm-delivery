@@ -27,10 +27,16 @@ case "$WD_COMMAND" in
 esac
 # Resolve the action checkout independently of the caller's working tree.
 action_dir=$(cd "$GITHUB_ACTION_PATH" && pwd)
-base=$(cd "$RUNNER_TEMP" && pwd)
-target="$base/wasm-delivery-build"
-(cd "$action_dir" && cargo build --quiet --release --locked --target-dir "$target")
-cli="$target/release/wasm-delivery"
+case "${WD_SOURCE_BUILD:-false}" in
+  false) cli=$(bash "$action_dir/scripts/download.sh" "$action_dir/release/SHA256SUMS") ;;
+  true)
+    base=$(cd "$RUNNER_TEMP" && pwd)
+    target="$base/wasm-delivery-build"
+    (cd "$action_dir" && cargo build --quiet --release --locked --target-dir "$target")
+    cli="$target/release/wasm-delivery"
+    ;;
+  *) fail 'invalid source-build' ;;
+esac
 if [[ $WD_COMMAND == doctor ]]; then
   "$cli" doctor "$@" --sha256 "$WD_SHA" -- "$WD_URL"
   digest=$WD_SHA

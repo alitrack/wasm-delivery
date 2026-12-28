@@ -1,0 +1,31 @@
+name: Check published Action
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15-intel, macos-15]
+    steps:
+      - name: Create module and block Cargo
+        shell: bash
+        run: |
+          printf '\000asm\001\000\000\000' > engine.wasm
+          mkdir blocked
+          printf '#!/bin/sh\nexit 77\n' > blocked/cargo
+          chmod +x blocked/cargo
+          echo "$GITHUB_WORKSPACE/blocked" >> "$GITHUB_PATH"
+      - uses: alitrack/wasm-delivery@v0.2.0
+        id: pack
+        with:
+          input: engine.wasm
+          output: wasm-release
+      - name: Check digest
+        shell: bash
+        env:
+          DIGEST: ${{ steps.pack.outputs.sha256 }}
+        run: test "$DIGEST" = 93a44bbb96c751218e4c00d479e4c14358122a389acca16205b1e4d0dc5f9476

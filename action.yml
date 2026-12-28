@@ -1,6 +1,9 @@
 name: WASM delivery
 description: Pack, verify or check deployed WebAssembly modules with the Rust CLI
 inputs:
+  source-build:
+    description: Build from locked source instead of downloading the verified release
+    default: 'false'
   command:
     description: pack (includes verify), verify or doctor
     default: pack
@@ -33,6 +36,7 @@ runs:
     - id: delivery
       shell: bash
       env:
+        WD_SOURCE_BUILD: ${{ inputs.source-build }}
         WD_COMMAND: ${{ inputs.command }}
         WD_INPUT: ${{ inputs.input }}
         WD_OUTPUT: ${{ inputs.output }}

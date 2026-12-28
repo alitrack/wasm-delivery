@@ -19,6 +19,11 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: node --check src/loader.mjs
+      - name: Check downloader failure paths
+        if: runner.os == 'Linux'
+        run: |
+          cargo build --locked
+          bash tests/download.sh "$PWD/target/debug/wasm-delivery"
       - name: Create a minimal core module
         shell: bash
         run: printf '\000asm\001\000\000\000' > engine.wasm
@@ -26,6 +31,7 @@ jobs:
         id: packed
         uses: ./
         with:
+          source-build: 'true'
           input: engine.wasm
           output: wasm-out
           mode: static
@@ -45,6 +51,7 @@ jobs:
         continue-on-error: true
         with:
           command: verify
+          source-build: 'true'
           input: engine.wasm
           output: wasm-out
           mode: static

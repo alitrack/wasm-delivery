@@ -2,15 +2,16 @@
 
 Prepare a browser WebAssembly module for HTTP negotiation or a size-limited static host. The Rust CLI works without Node. The optional browser loader has no runtime dependencies. [Chinese version](README_cn.md)
 
+Download the [standalone CLI](https://github.com/alitrack/wasm-delivery/releases/tag/v0.2.0) for Linux x64 (GNU), Windows x64 or macOS (Intel and Apple Silicon). Check `SHA256SUMS` and make the file executable on Unix. The Action uses these binaries by default. For other targets or local CLI changes, install stable Rust and set `source-build: 'true'`. Pin the Action to a full commit SHA for immutable workflows.
+
 ## Use in GitHub Actions
 
-Add these steps to a job with `contents: read` and set `input` to your module. Use a fresh output directory. The action builds the locked Rust CLI in the runner's temporary directory, packs the module, verifies the release and returns `sha256` for the original file.
+Add these steps to a job with `contents: read` and set `input` to your module. Use a fresh output directory. The action downloads the CLI and verifies its pinned SHA-256, packs the module, verifies the release and returns `sha256` for the original file.
 
 ```yaml
 - uses: actions/checkout@v6
-- uses: dtolnay/rust-toolchain@stable
 - id: wasm
-  uses: alitrack/wasm-delivery@15d4f1e94c073cb0ed5cd7b00db80574f4241a7f
+  uses: alitrack/wasm-delivery@v0.2.0
   with:
     input: web/engine.wasm
     output: wasm-release
@@ -22,7 +23,7 @@ Use `mode: static` for parts or `mode: br-only` for a Brotli sidecar. Set `max-b
 After your own deployment step in the same job, set the repository variable `WASM_URL` to the final module URL. Adjust this example's 30 MB transfer budget. Use `require-br: 'true'` for a Brotli-only policy. Omit `browser-only` to compare two GETs. Static parts need the browser loader test instead of a single module URL.
 
 ```yaml
-- uses: alitrack/wasm-delivery@15d4f1e94c073cb0ed5cd7b00db80574f4241a7f
+- uses: alitrack/wasm-delivery@v0.2.0
   with:
     command: doctor
     url: ${{ vars.WASM_URL }}
@@ -31,7 +32,7 @@ After your own deployment step in the same job, set the repository variable `WAS
     browser-only: 'true'
 ```
 
-Use trusted inputs and runners with Bash, stable Rust and curl 7.83+ for doctor. See the [live stock check](.github/workflows/check-origin.yml).
+Use trusted inputs and runners with Bash and curl (7.83+ for doctor). See the [live stock check](.github/workflows/check-origin.yml).
 
 ## Build and run
 
