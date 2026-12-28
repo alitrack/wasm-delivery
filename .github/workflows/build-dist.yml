@@ -44,7 +44,7 @@ jobs:
           test -s "dist/$ASSET"
           test "$(wc -c < "dist/$ASSET")" -le 16777216
           if [[ $TARGET == aarch64-apple-darwin ]]; then
-            lipo -verify_arch arm64 "dist/$ASSET"
+            lipo "dist/$ASSET" -verify_arch arm64
           else
             "dist/$ASSET" --version
             printf '\000asm\001\000\000\000' > engine.wasm
